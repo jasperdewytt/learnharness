@@ -123,6 +123,8 @@ export interface PluginSurfaceProps {
 	title: string;
 	/** Defaults to the translucent, blurred Chains-like background. */
 	background?: "dimmed" | "opaque";
+	/** Prefer the active lesson input on return to the native session. */
+	returnFocus?: "session-input";
 	content: PluginUiContent;
 	onClose?: () => void | Promise<void>;
 }

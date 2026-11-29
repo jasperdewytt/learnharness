@@ -2,6 +2,7 @@
 
 import { useCallback, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { InteractionLayerOwner, useInteractionLayer, type CloseOutcome } from "./interaction-layers";
+import { isInteractionScopeEligible } from "./plugin-input-focus";
 import type { SurfaceBoundary } from "./plugin-surface-targets";
 import type { PluginSurfaceProps } from "@/src/core";
 
@@ -43,11 +44,30 @@ function enterRegion(boundary: SurfaceBoundary, root: HTMLElement, remembered = 
 	}
 }
 
+function focusSessionInput(boundary: SurfaceBoundary): boolean {
+	const fields = [
+		'[data-testid="thinking-field"]',
+		'[data-testid="answer-field"]',
+		'[data-testid="practice-thinking-field"]',
+		'[data-testid="reading-thinking-field"]',
+		'[data-testid="composer"]',
+	];
+	for (const field of fields) {
+		for (const input of boundary.body.querySelectorAll<HTMLElement>(field + " [data-file-path-input]")) {
+			if (!isInteractionScopeEligible(input, boundary.controller) || input.matches("[readonly], [aria-readonly='true'], [contenteditable='false']")) continue;
+			input.focus({ preventScroll: true });
+			if (input.ownerDocument.activeElement === input) return true;
+		}
+	}
+	return false;
+}
+
 /** A view, not a modal: no trap, global hiding, viewport portal or scroll lock. */
-export function PluginSurface({ pluginId, title, background = "dimmed", onClose, runtime, boundary, opener, children }: {
+export function PluginSurface({ pluginId, title, background = "dimmed", returnFocus, onClose, runtime, boundary, opener, children }: {
 	pluginId?: string;
 	title: string;
 	background?: PluginSurfaceProps["background"];
+	returnFocus?: PluginSurfaceProps["returnFocus"];
 	onClose?: () => void | Promise<void>;
 	runtime: SurfaceRuntime;
 	boundary: SurfaceBoundary;
@@ -78,12 +98,13 @@ export function PluginSurface({ pluginId, title, background = "dimmed", onClose,
 		const revision = controller.getFocusRevision();
 		queueMicrotask(() => {
 			if (boundary.signal.aborted || controller.getGeneration() !== generation || controller.getFocusRevision() !== revision) return;
+			if (returnFocus === "session-input" && focusSessionInput(boundary)) return;
 			if (controller.isElementEligible(opener)) { opener!.focus({ preventScroll: true }); return; }
 			const foreground = [...controller.getSnapshot()].reverse().find(layer => layer.kind === "view" && layer.rootRef.current && boundary.stack?.contains(layer.rootRef.current));
 			const surviving = foreground?.rootRef.current ?? boundary.body;
 			enterRegion(boundary, surviving, true);
 		});
-	}, [boundary, controller, layerId, opener]);
+	}, [boundary, controller, layerId, opener, returnFocus]);
 	const layer = useInteractionLayer({
 		id: layerId, kind: "view", enabled: !runtime.signal.aborted && !boundary.signal.aborted,
 		// Stack siblings share only the page owner, never another surface's

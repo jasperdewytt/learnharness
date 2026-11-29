@@ -253,8 +253,9 @@ Entry preserves eligible existing/remembered focus, then a synchronously mounted
 focusable `data-plugin-initial-focus` marker, then editable fields/headings/frame. No async
 retry or autofocus-on-update. Without content targets, focus the painted labelled frame,
 not its floating X/nonrendering wrapper. Late mounts cannot steal focus from newer layers.
-On close restore eligible uncovered opener, otherwise the surviving region's remembered/
-entry target. Covered disposal/page expiry cannot steal focus or restore into departed DOM.
+On close restore the eligible uncovered opener, otherwise the surviving region's remembered/
+entry target. Surfaces can opt into `returnFocus: "session-input"` to prefer the visible, editable
+native session input when returning to the session. Covered disposal/page expiry cannot steal focus or restore into departed DOM.
 No focus trap across the exposed top bar/sidebar is added.
 
 Titles are accessible only. A quiet pinned X floats over content without a header row or

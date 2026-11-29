@@ -615,6 +615,40 @@ it("foreground close restores an uncovered chrome opener, else remembered surviv
 	assert.equal(document.activeElement?.textContent, "Session", "detached opener falls back to native entry policy");
 }));
 
+it("opt-in surface return focuses the active session editor for a paste", async () => withFixture(async f => {
+	const chrome = document.querySelector<HTMLElement>("[data-chrome]")!;
+	const body = document.querySelector("[data-native-body]")!;
+	const composer = document.createElement("div");
+	composer.dataset.testid = "composer";
+	const composerInput = document.createElement("textarea");
+	composerInput.setAttribute("data-file-path-input", "");
+	composer.append(composerInput);
+	body.append(composer);
+	const thinking = document.createElement("div");
+	thinking.dataset.testid = "thinking-field";
+	const thinkingInput = document.createElement("textarea");
+	thinkingInput.setAttribute("data-file-path-input", "");
+	thinking.append(thinkingInput);
+	body.append(thinking);
+
+	for (const close of ["escape", "dispose"] as const) {
+		chrome.focus();
+		let handle!: Handle;
+		await act(async () => {
+			handle = f.ui.openSurface(f.target(), { title: "Drawing Pad", content: inputContent("Drawing field"), returnFocus: "session-input" },
+				{ signal: new AbortController().signal });
+		});
+		if (close === "escape") {
+			await f.escape();
+			assert.equal(document.activeElement, thinkingInput, "prefer the active question editor to the opener or composer");
+			thinking.hidden = true;
+		} else {
+			await act(async () => handle.dispose());
+			assert.equal(document.activeElement, composerInput, "skip the hidden question editor");
+		}
+	}
+}));
+
 it("a delayed covered mount completion never steals focus from a newer view", async () => withFixture(async f => {
 	let complete!: () => void;
 	let cleaned = 0;
