@@ -11,6 +11,7 @@ import { usePageSurfaceBoundary, SurfaceRegion } from "./plugin-surfaces";
 import { findSurfaceBoundary } from "./plugin-surface-targets";
 import { scheduleOpeningSubmission } from "./plugin-submission-opening";
 import { clipboardImageTarget, useClipboardImages } from "@/components/clipboard-images";
+import { APPEND_TRANSCRIPT_EVENT } from "@/components/path-input";
 import { activeProblemOccurrenceOf, buildAnswer, toClientQuestion, type PluginSubmission, type PluginSubmissionTarget, type QuestionData } from "@/src/core";
 import { validatePluginBuiltinSubmissionAnswer } from "@/src/core";
 import { visibleQueuedSteers } from "@/components/session-core";
@@ -979,6 +980,54 @@ export function Chat({
 		];
 	}, []);
 	useFieldCycle(cycleChatFields);
+	const [handyNotice, setHandyNotice] = useState("");
+	const handyDraftKey = useRef("");
+	handyDraftKey.current = `${chatId}:${pending?.key ?? activeProblemOccurrence?.toolCallId ?? "composer"}`;
+	useEffect(() => {
+		let reading = false;
+		let disposed = false;
+		let noticeTimer: ReturnType<typeof setTimeout> | undefined;
+		const notify = (message: string) => {
+			clearTimeout(noticeTimer);
+			setHandyNotice(message);
+			noticeTimer = setTimeout(() => setHandyNotice(""), 4500);
+		};
+		const insert = (event: Event) => {
+			const read = window.lh?.latestHandyTranscript;
+			if (!read || !isInteractionScopeEligible(sessionFindScopeRef.current, controller)) return;
+			event.preventDefault();
+			if (reading) return;
+			const fields = cycleChatFields().filter((field) => field.isContentEditable && isInteractionScopeEligible(field, controller));
+			const target = fields.find((field) => field === document.activeElement)
+				?? fields.find((field) => field.closest('[data-testid="question-dock"], [data-testid="practice-dock"]'))
+				?? fields[0];
+			if (!target) {
+				notify("Open the question or answer box to insert a Handy transcript.");
+				return;
+			}
+			const draftKey = handyDraftKey.current;
+			reading = true;
+			void read().then((result) => {
+				if (disposed || draftKey !== handyDraftKey.current || !target.isConnected || !cycleChatFields().includes(target) || !isInteractionScopeEligible(target, controller)) return;
+				if ("error" in result) {
+					notify(result.error);
+					return;
+				}
+				if (target.dispatchEvent(new CustomEvent(APPEND_TRANSCRIPT_EVENT, { detail: result.text, cancelable: true }))) {
+					notify("The answer box isn’t ready. Try the shortcut again.");
+				}
+		 }).catch(() => {
+				if (!disposed) notify("Couldn’t read Handy history. Try the shortcut again.");
+			}).finally(() => { reading = false; });
+		};
+		const shortcut = kbdEventForChat("insert-handy-transcript");
+		window.addEventListener(shortcut, insert);
+		return () => {
+			disposed = true;
+			clearTimeout(noticeTimer);
+			window.removeEventListener(shortcut, insert);
+		};
+	}, [chatId, controller, cycleChatFields]);
 	const recording = useDictation({
 		// Ref-first (see textRef): the join is computed from the mirror so a
 		// send resuming after `await finish()` reads the dictated tail.
@@ -1793,6 +1842,7 @@ export function Chat({
 						: target.name === "practice-thinking-field" ? clipboardPracticeKey : clipboardQuestionKey;
 					if (key) clipboard.paste(event, key, target.channel);
 				}}>
+					{handyNotice && <div role="status" className="pointer-events-none absolute top-3 left-1/2 z-20 -translate-x-1/2 rounded-md border bg-card px-3 py-2 text-sm text-muted-foreground shadow-sm">{handyNotice}</div>}
 				<Conversation className="h-full min-w-0 flex-1" initial="instant" contextRef={scrollContextRef}>
 					<SessionMessageNavigation />
 					<TranscriptElementReporter onElement={setTranscriptElement} />

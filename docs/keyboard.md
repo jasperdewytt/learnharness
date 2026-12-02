@@ -69,6 +69,14 @@ handling; this is not a guarantee for every OS/IME or layout-specific key.
 To keep dictated text, stop dictation with **Mod+D** / Stop rather than the
 fallback Esc cancellation.
 
+## Handy transcript recovery (Windows desktop)
+
+Press **Ctrl+Alt+V** in a Teaching or Practice chat to append Handy’s latest saved
+transcript to the focused chat input or the active answer box. If Drawing Pad
+covers the input, close it first. Review the draft before sending. The shortcut
+reads Handy’s local history without using the clipboard. Change the binding in
+**Settings → Keyboard**.
+
 ## Enter and submission
 
 - In the **chat composer**, **question answer/thinking fields**, and **practice

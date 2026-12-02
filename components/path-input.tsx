@@ -13,6 +13,7 @@ import {
 	type ChipHost, type PathEditSnapshot, type TextSelection,
 } from "./path-input-dom";
 
+export const APPEND_TRANSCRIPT_EVENT = "lh:append-transcript";
 export const INSERT_FILE_PATHS_EVENT = "lh:insert-file-paths";
 /** detail: { link, onInserted?(range) } — insert a citation link at the saved caret. */
 export const INSERT_CITATION_EVENT = "lh:insert-citation";
@@ -150,6 +151,17 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 			const value = current.slice(0, start) + source + current.slice(end);
 			const caret = start + source.length + (detail.source === null ? 0 : 1);
 			change({ value, selection: { anchor: Math.min(caret, value.length), focus: Math.min(caret, value.length) } });
+		}
+		function appendTranscript(event: Event) {
+			const text: unknown = (event as CustomEvent<unknown>).detail;
+			if (composing.current || root.getAttribute("contenteditable") === "false" || typeof text !== "string" || !text.trim()) return;
+			const separator = current && !/\s$/.test(current) ? " " : "";
+			const value = current + separator + text.trim();
+			const caret = { anchor: value.length, focus: value.length };
+			change({ value, selection: caret });
+			root.focus();
+			restorePathSelection(root, saved);
+			event.preventDefault();
 		}
 		function insertEvent(event: Event) {
 			if (!callbacks.current.fileInsertion) return;
@@ -300,6 +312,7 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 		};
 		paint(saved, false);
 		if (initial.current.autoFocus) { root.focus(); restorePathSelection(root, saved); }
+		root.addEventListener(APPEND_TRANSCRIPT_EVENT, appendTranscript);
 		root.addEventListener(INSERT_FILE_PATHS_EVENT, insertEvent);
 		root.addEventListener(INSERT_CITATION_EVENT, insertCitationEvent);
 		root.addEventListener(UPDATE_CITATION_EVENT, updateCitationEvent);
@@ -316,6 +329,7 @@ export const PathInput = React.forwardRef<HTMLDivElement, PathInputProps>(functi
 			mounted = false;
 			composing.current = false;
 			controllerRef.current = null;
+			root.removeEventListener(APPEND_TRANSCRIPT_EVENT, appendTranscript);
 			root.removeEventListener(INSERT_FILE_PATHS_EVENT, insertEvent);
 			root.removeEventListener(INSERT_CITATION_EVENT, insertCitationEvent);
 			root.removeEventListener(UPDATE_CITATION_EVENT, updateCitationEvent);

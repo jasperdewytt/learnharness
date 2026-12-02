@@ -20,6 +20,7 @@
  */
 
 export type KeyAction =
+	| "insert-handy-transcript"
 	| "toggle-dictation"
 	| "open-model-picker"
 	| "cycle-thinking"
@@ -60,6 +61,7 @@ export interface KeyActionDef {
 
 export const KEYBOARD_ACTIONS: readonly KeyActionDef[] = [
 	{ id: "toggle-dictation", label: "Toggle dictation", scope: "global", binding: "mod+d" },
+	{ id: "insert-handy-transcript", label: "Insert last Handy transcript (Windows desktop)", scope: "chat", binding: "mod+alt+v" },
 	{ id: "open-settings", label: "Open settings", scope: "global", binding: "mod+," },
 	{ id: "open-model-picker", label: "Model selector", scope: "global", binding: "mod+k" },
 	{ id: "cycle-thinking", label: "Cycle thinking level", scope: "global", binding: "shift+tab" },

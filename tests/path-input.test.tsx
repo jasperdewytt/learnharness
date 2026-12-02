@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { parseHTML } from "linkedom";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PathInput, INSERT_CITATION_EVENT, INSERT_FILE_PATHS_EVENT, UPDATE_CITATION_EVENT } from "../components/path-input.tsx";
+import { PathInput, APPEND_TRANSCRIPT_EVENT, INSERT_CITATION_EVENT, INSERT_FILE_PATHS_EVENT, UPDATE_CITATION_EVENT } from "../components/path-input.tsx";
 import {
 	PATH_CARET_ATTRIBUTE, PATH_SOURCE_ATTRIBUTE, PathInputHistory, adjacentPathRange, atomicPathRange,
 	insertCitation, insertFilePaths, normalizePathEdit, normalizePathInputValue, pathInputOffset, pathInputPoint, pathInputStaticRange, readPathInput,
@@ -209,6 +209,18 @@ async function fixture(initial: string, singleLine = false) {
 		},
 	};
 }
+
+test("recovered dictation appends to the draft and can be undone", async () => {
+	const f = await fixture("Existing draft");
+	f.select(0, 8);
+	f.doc.getElementById("elsewhere")!.focus();
+	const event = await f.event(APPEND_TRANSCRIPT_EVENT, { detail: "  New words.  " });
+	assert.equal(event.defaultPrevented, true);
+	assert.equal(f.value, "Existing draft New words.");
+	assert.equal(f.doc.activeElement, f.root);
+	await f.event("beforeinput", { inputType: "historyUndo" });
+	assert.equal(f.value, "Existing draft");
+});
 
 test("native typing, token insertion/deletion and undo/redo share one history", async () => {
 	const f = await fixture("a");
