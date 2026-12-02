@@ -274,25 +274,28 @@ export function createAcpFrontendAgent(
 							if (stoppedForQuestion) return;
 							emit({ type: "tool_execution_end", toolCallId, toolName, result, isError });
 							const isQuestionPose = !isError && ((QUESTION_TOOLS as readonly string[]).includes(toolName) || toolName === "problem");
+							// Teaching question acknowledgements are placeholders. Practice
+							// needs its successful acknowledgement to activate the problem.
+							if (!isQuestionPose || toolName === "problem") {
+								const toolResultMsg: ToolResultMessage = {
+									role: "toolResult",
+									toolCallId,
+									toolName,
+									content: result.content,
+									details: result.details as ToolResultMessage["details"],
+									isError,
+									timestamp: Date.now(),
+								};
+								state.messages.push(toolResultMsg as AgentMessage);
+								emit({ type: "message_start", message: toolResultMsg });
+								emit({ type: "message_end", message: toolResultMsg });
+							}
 							if (isQuestionPose) {
 								stoppedForQuestion = true;
 								if (activeClient && activeSessionId) {
 									activeClient.notify("session/cancel", { sessionId: activeSessionId });
 								}
-								return;
 							}
-							const toolResultMsg: ToolResultMessage = {
-								role: "toolResult",
-								toolCallId,
-								toolName,
-								content: result.content,
-								details: result.details as ToolResultMessage["details"],
-								isError,
-								timestamp: Date.now(),
-							};
-							state.messages.push(toolResultMsg as AgentMessage);
-							emit({ type: "message_start", message: toolResultMsg });
-							emit({ type: "message_end", message: toolResultMsg });
 						},
 					};
 
